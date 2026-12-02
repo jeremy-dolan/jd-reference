@@ -1,7 +1,5 @@
-git-reference
 fastai-reference
-old
-private
+*private
 *untracked
 *.swp
 __pycache__
