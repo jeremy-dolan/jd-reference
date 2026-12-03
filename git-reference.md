@@ -49,6 +49,23 @@ git cat-file -p HEAD^{tree}              # Display the entries in HEAD’s root 
 git rev-parse --verify feature^{commit}  # Require object to resolve to a commit.
 ```
 
+### :/ ambiguity (both commit-message search and repository root)
+
+`:/` has two meanings depending on whether Git expects a revision or a path.
+* Revision: `git rev-parse ':/fix login'` finds the youngest reachable commit whose message matches the regex fix login.
+* Path: `git restore -SW :/` uses `:/` as a pathspec anchored at the repository root. With nothing after the slash, it selects the whole tree.
+
+Commands like `git log` that can match both a revision and a path can reject an
+ambiguous use: In a repo with a root file called needle *and* a commit message
+containing needle, `git log ':/needle'` errors with `fatal: ambiguous argument
+':/needle': both revision and filename`. Moving `--` from one side to the other
+changes which meaning Git uses:
+
+```sh
+git log ':/needle' --  # Start at the most recent reachable commit whose message matches needle.
+git log -- ':/needle'  # Show history for the root-level file needle.
+```
+
 ## Special Selectors and Search
 > Commit selectors using message, path, and regex helpers.
 
@@ -94,7 +111,8 @@ commit. With a detached `HEAD`, it moves `HEAD` itself.
 
 ```sh
 git reset --soft HEAD~1    # Move the tip only. Keep the index and working tree as they are.
-git reset HEAD~1           # Default --mixed. Move the tip and "clear" the index. Keep working files.
+git reset HEAD~1           # Default --mixed. Move tip, make index match new HEAD, keep worktree.
+                           # effectively: move HEAD and "clear" the index
 git reset --hard HEAD~1    # Move the tip and reset the index and tracked working files.
 git reset --hard HEAD      # Discard staged and unstaged tracked changes without moving the tip.
 ```
@@ -104,10 +122,12 @@ git reset --hard HEAD      # Discard staged and unstaged tracked changes without
 ### restore: make a file match a source
 
 ```sh
-git restore foo.py                                    # Restore working file from the index.
+git restore foo.py                                    # Restore worktree copy from the index.
 git restore --staged foo.py                           # Restore index from HEAD (worktree untouched)
-git restore --source=main --staged --worktree foo.py  # Restore both copies from main.
+                                                      # (effectively: "unstage" a file or path)
+git restore --staged --worktree --source=main foo.py  # Restore both copies from main.
 git restore -SW foo.py                                # Restore both copies from HEAD. (short form)
+git restore -SW :/                                    # Restore index and all tracked work files from HEAD
 ```
 
 ### Switch branches
